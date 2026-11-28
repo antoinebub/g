@@ -9,21 +9,53 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Reassemble project ZIP
+        run: |
+          cat girlmod_part_1.bin girlmod_part_2.bin > project.zip
+          unzip -q project.zip
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
 
-      - name: Reassemble ZIP
-        run: |
-          cat girlmod_part_1.bin girlmod_part_2.bin > project.zip
-          unzip -q project.zip
-
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.2.0'
 
-      - name: Build
+      - name: Fix Minecraft 1.21.11 API calls
+        working-directory: girlmod_project
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          romance = Path("src/main/java/com/girlmod/RomanceManager.java")
+          text = romance.read_text()
+          text = text.replace(
+              'if (s == null || s.stage < Suitor.DATING || s.stage == Suitor.CHILD || s.player.isEmpty() || entity.getServer() == null) return;\n'
+              '            try {\n'
+              '                ServerPlayerEntity p = entity.getServer().getPlayerManager().getPlayer(UUID.fromString(s.player));',
+              'var server = entity.getWorld().getServer();\n'
+              '            if (s == null || s.stage < Suitor.DATING || s.stage == Suitor.CHILD || s.player.isEmpty() || server == null) return;\n'
+              '            try {\n'
+              '                ServerPlayerEntity p = server.getPlayerManager().getPlayer(UUID.fromString(s.player));'
+          )
+          romance.write_text(text)
+
+          wardrobe = Path("src/main/java/com/girlmod/Wardrobe.java")
+          text = wardrobe.read_text()
+          text = text.replace(
+              'import net.minecraft.screen.SimpleNamedScreenHandlerFactory;',
+              'import net.minecraft.screen.SimpleNamedScreenHandlerFactory;\nimport net.minecraft.screen.ScreenHandlerType;'
+          )
+          text = text.replace(
+              'GenericContainerScreenHandler.createGeneric9x1(syncId, playerInv, inv)',
+              'new GenericContainerScreenHandler(ScreenHandlerType.GENERIC_9X1, syncId, playerInv, inv, 1)'
+          )
+          wardrobe.write_text(text)
+          PY
+
+      - name: Build mod
         working-directory: girlmod_project
         run: gradle build
 
