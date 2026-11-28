@@ -24,9 +24,22 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+
           p = Path("girlmod_project/src/main/java/com/girlmod/RomanceManager.java")
           s = p.read_text()
           s = s.replace("entity.getServer()", "entity.getEntityWorld().getServer()")
+          p.write_text(s)
+
+          p = Path("girlmod_project/src/main/java/com/girlmod/Wardrobe.java")
+          s = p.read_text()
+          s = s.replace(
+              "import net.minecraft.screen.SimpleNamedScreenHandlerFactory;",
+              "import net.minecraft.screen.SimpleNamedScreenHandlerFactory;\nimport net.minecraft.screen.ScreenHandlerType;"
+          )
+          s = s.replace(
+              "GenericContainerScreenHandler.createGeneric9x1(syncId, playerInv, inv)",
+              "new GenericContainerScreenHandler(ScreenHandlerType.GENERIC_9X1, syncId, playerInv, inv, 1)"
+          )
           p.write_text(s)
           PY
 
